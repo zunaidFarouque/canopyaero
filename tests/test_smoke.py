@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 from typing import Any
 
 import pytest
@@ -92,17 +93,32 @@ def test_disable_numba_env_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_public_entry_points_validate_inputs() -> None:
-    """All v1.0 public API entry points validate inputs and raise CanopyAeroError."""
+    """All v1.0 public API entry points validate inputs or optional [io] deps."""
     dummy: Any = None
     with pytest.raises(canopyaero.CanopyAeroError):
-        canopyaero.compute_morphometry(dummy)
-    with pytest.raises(canopyaero.CanopyAeroError):
-        canopyaero.compute_vector_morphometry(dummy)
+        canopyaero.compute_morphometry(dummy, return_format="dict")
     with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.compute_roughness({})
     with pytest.raises(canopyaero.CanopyAeroError):
-        canopyaero.to_xarray({})
-    with pytest.raises(canopyaero.CanopyAeroError):
-        canopyaero.to_geoparquet(dummy, "out.parquet")
-    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.to_suews_dict(dummy)
+
+    has_xarray = importlib.util.find_spec("xarray") is not None
+    xarray_exc: type[Exception] = (
+        canopyaero.CanopyAeroError if has_xarray else ImportError
+    )
+    with pytest.raises(xarray_exc):
+        canopyaero.compute_morphometry(dummy)
+    with pytest.raises(xarray_exc):
+        canopyaero.compute_vector_morphometry(dummy)
+    with pytest.raises(xarray_exc):
+        canopyaero.to_xarray({})
+
+    has_geoparquet = (
+        importlib.util.find_spec("geopandas") is not None
+        and importlib.util.find_spec("pyarrow") is not None
+    )
+    geoparquet_exc: type[Exception] = (
+        canopyaero.CanopyAeroError if has_geoparquet else ImportError
+    )
+    with pytest.raises(geoparquet_exc):
+        canopyaero.to_geoparquet(dummy, "out.parquet")
