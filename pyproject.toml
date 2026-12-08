@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "canopyaero"
-version = "0.1.0.dev0"
+version = "0.5.0a1"
 description = "Headless pure-Python urban aerodynamic morphometry and porous-vegetation roughness engine"
 readme = "README.md"
 license = "MIT"

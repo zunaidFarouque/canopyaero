@@ -25,8 +25,8 @@ from canopyaero.io_validate.exceptions import (
 
 
 def test_version_and_exports() -> None:
-    """Package imports cleanly and reports pre-alpha dev version."""
-    assert canopyaero.__version__ == "0.1.0.dev0"
+    """Package imports cleanly and reports pre-release version."""
+    assert canopyaero.__version__ == "0.5.0a1"
     assert hasattr(canopyaero, "compute_morphometry")
     assert hasattr(canopyaero, "compute_vector_morphometry")
     assert hasattr(canopyaero, "compute_roughness")
@@ -91,18 +91,18 @@ def test_disable_numba_env_flag(monkeypatch: pytest.MonkeyPatch) -> None:
         importlib.reload(_backend)
 
 
-def test_stub_entry_points_raise_not_implemented() -> None:
-    """All unimplemented v1.0 public API stubs raise NotImplementedError."""
+def test_public_entry_points_validate_inputs() -> None:
+    """All v1.0 public API entry points validate inputs and raise CanopyAeroError."""
     dummy: Any = None
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.compute_morphometry(dummy)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.compute_vector_morphometry(dummy)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.compute_roughness({})
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.to_xarray({})
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(canopyaero.CanopyAeroError):
         canopyaero.to_geoparquet(dummy, "out.parquet")
-    with pytest.raises(NotImplementedError):
-        canopyaero.to_suews_dict({})
+    with pytest.raises(canopyaero.CanopyAeroError):
+        canopyaero.to_suews_dict(dummy)

@@ -30,13 +30,13 @@
 > **Note:** `canopyaero` is currently at **`0.1.0.dev0` (Pre-Alpha)**. The public repository scaffold, CI pipeline, exception/warning hierarchy, and typed API contracts are in place; mathematical and geometric kernels are being implemented sequentially via strict Test-Driven Development (TDD).
 
 - [x] **`v0.1` (Completed):** Public MIT repository scaffold, CI matrix, exception/warning hierarchy, Numba/NumPy backend dispatch, and typed API stubs.
-- [ ] **`v0.5` (In Progress):** Core TDD implementation of `io_validate`, `roughness`, `geometry` (2.5D vector normals + wide-step bilinear ray sweep), and `export` (`xarray`, GeoParquet, `to_suews_dict`).
+- [x] **`v0.5` (Completed):** Core TDD implementation of `io_validate`, `roughness`, `geometry` (2.5D vector normals + wide-step bilinear ray sweep), `export` (`xarray`, GeoParquet, `to_suews_dict`), and the top-level public API facade.
 - [ ] **`v0.9`:** Real-world multi-city urban validation benchmarks, performance profiling, and user tutorials.
 - [ ] **`v1.0`:** Stable PyPI & conda-forge release.
 
 ## Target API Preview
 
-*The snippet below illustrates the target **v1.0 API** (currently raising `NotImplementedError` in `0.1.0.dev0` until TDD implementation completes):*
+*The snippet below illustrates the **v1.0 API**:*
 
 ```python
 import geopandas as gpd

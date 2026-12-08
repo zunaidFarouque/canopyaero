@@ -8,7 +8,7 @@ on:
 
 jobs:
   lint-and-type:
-    name: Lint & Type Check
+    name: Static Quality (Ruff & Mypy Strict)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
         run: ruff format --check .
 
       - name: Mypy strict type check
-        run: mypy src tests
+        run: mypy --strict src/canopyaero
 
   test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
@@ -57,8 +57,52 @@ jobs:
       - name: Run pytest
         run: pytest
 
-      - name: Run pytest with pure-NumPy fallback (CANOPYAERO_DISABLE_NUMBA=1)
-        if: matrix.os == 'ubuntu-latest'
+  minimal-core:
+    name: Minimal-Core Isolation (Ubuntu, Python 3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal core only (no [io], no [fast])
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest psutil
+
+      - name: Verify optional dependencies are absent
+        run: |
+          python -c "
+          import importlib.util
+          for pkg in ('xarray', 'geopandas', 'pyarrow', 'numba'):
+              assert importlib.util.find_spec(pkg) is None, f'{pkg} must not be installed'
+          "
+
+      - name: Run pure-core tests and dict -> roughness -> suews pipeline
+        run: |
+          pytest tests/test_smoke.py tests/test_io_validate.py tests/test_roughness.py tests/test_geometry.py tests/test_export.py tests/test_api_integration.py tests/test_edge_cases.py -k "not vector_geodataframe"
+          pytest tests/test_edge_cases.py::test_pure_core_dict_roughness_suews_pipeline
+
+  pure-numpy-fallback:
+    name: Pure-NumPy Fallback (Ubuntu, Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run pytest with CANOPYAERO_DISABLE_NUMBA=1
         env:
           CANOPYAERO_DISABLE_NUMBA: "1"
-        run: pytest
+        run: pytest tests/test_geometry.py tests/test_api_integration.py

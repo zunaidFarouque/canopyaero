@@ -1,4 +1,4 @@
-"""Top-level public API for canopyaero."""
+"""canopyaero: Pure-Python urban aerodynamic morphometry and roughness engine."""
 
 from __future__ import annotations
 
