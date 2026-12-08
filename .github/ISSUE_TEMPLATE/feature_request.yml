@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a new capability or enhancement for canopyaero.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check `docs/SCOPE.md` first to verify whether the request fits within `canopyaero`'s scope boundaries.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What problem does this feature solve for urban climate or GIS workflows?
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_api
+    attributes:
+      label: Proposed API or behavior
+      description: Sketch of the desired function signature, parameter, or diagnostic output.
+  - type: checkboxes
+    id: clean_room
+    attributes:
+      label: Clean-Room & Scope Check
+      options:
+        - label: I have checked `docs/SCOPE.md` and confirmed this does not require GPL-3.0 UMEP code or desktop GUI dependencies.
+          required: true

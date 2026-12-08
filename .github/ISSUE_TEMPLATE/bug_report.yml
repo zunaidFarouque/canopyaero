@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report a bug, validation failure, or unexpected aerodynamic output in canopyaero.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Please provide a minimal, synthetic reproduction (no license-encumbered municipal rasters).
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: Clear and concise summary of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal synthetic reproduction
+      description: Self-contained Python snippet using synthetic NumPy/GeoDataFrame inputs.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, canopyaero version, and optional extras (`fast`, `io`).
+      placeholder: |
+        - OS: Ubuntu 24.04
+        - Python: 3.12
+        - canopyaero: 0.1.0.dev0
+    validations:
+      required: true

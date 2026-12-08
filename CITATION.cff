@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: canopyaero
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+version: 0.1.0.dev0
+license: MIT
+repository-code: https://github.com/zunaidFarouque/canopyaero
+url: https://github.com/zunaidFarouque/canopyaero
+authors:
+  - family-names: Farouque
+    given-names: Md Zunaid
+keywords:
+  - urban-climate
+  - boundary-layer-meteorology
+  - aerodynamic-roughness
+  - morphometry
+  - porous-vegetation
+  - suews
+  - geospatial
+abstract: >-
+  Headless, pure-PyPI, MIT-licensed Python engine for urban aerodynamic
+  morphometry and joint building-vegetation surface roughness parameterization.
