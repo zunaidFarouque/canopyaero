@@ -16,7 +16,7 @@
 
 ## Why `canopyaero`?
 
-- **Headless pure-Python (MIT):** Zero QGIS or Qt GUI lock-in; installs cleanly via `pip` and runs deterministically on Linux, macOS, Windows, cloud notebooks, and HPC clusters.
+- **Headless pure-Python (MIT):** Zero QGIS or Qt GUI lock-in; installs cleanly via `pip` and runs deterministically across Linux, macOS, Windows, and headless cloud or HPC environments.
 - **Joint buildings + porous vegetation:** Unifies Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013, with verified primary-literature constants), and Kent et al. (2017a, 2017b) with selectable Guan (2003) and Guan (2000) porous drag curves and 2D-to-3D porosity conversions.
 - **Oblique-angle accuracy:** Pairs exact 0.00%-staircasing 2.5D polygon edge-normal projection with native-grid wide-step bilinear raster ray sweeping—permanently avoiding aliasing-prone and memory-heavy raster image rotation.
 - **City-scale streaming + built-in guardrails:** Out-of-core `float32` tile streaming holds peak memory under 1 GiB on 10 × 10 km, 1 m domains (100M pixels), while enforcing projected-metric CRS checks, ASL/AGL datum guards, explicit building–canopy overlap policies (`λp ≤ 1.0`), Roughness Sublayer flags, and Kanda `Hmax` crane-spike diagnostics.
@@ -31,23 +31,17 @@
 | **Vertical Profiles `aF(z, θ)`** | Uncapped user-defined `z_bins` | Limited | Fixed 15 × 5 m bins (75 m cap) |
 | **Evaluation Geometry** | Arbitrary polygons + 2D footprint `weights` | Axis-aligned rectangular grid | Square 100 m grid |
 | **Oblique Staircasing Control** | Exact 2.5D normals / bilinear ray sweep | Raster rotation | Vector (4 cardinal projections) |
-| **Input & Solver Guardrails** | Strict CRS, ASL/AGL, `λp ≤ 1.0`, `Hmax` spike QA | Manual preprocessing required | WRF NUDAPT-44 packing focus |
+| **Validation Guardrails** | Strict CRS, ASL/AGL datum, `λp ≤ 1.0`, `Hmax` spike QA | Manual datum and overlap prep | WRF NUDAPT-44 schema focus |
 
 ---
 
-## The Usual 3-Step Pipeline
+## Workflow
 
-```text
-  [1. Morphometry]                      [2. Roughness]                    [3. Export]
-  compute_morphometry()                 compute_roughness()               .to_netcdf()
-    Rasters: DSM / CDSM / DEM             • kent (Kanda / Macdonald)        CF-1.12 xarray.Dataset
-    + arbitrary polygon zones             • kanda (2013)                  to_geoparquet()
-    + optional 2D footprint weights       • macdonald (1998)                GeoParquet 1.1.0
-             OR                           • raupach (1994)                to_suews_dict()
-  compute_vector_morphometry()            • millward_hopkins (2011)         SUEWS / SuPy dict
-    2.5D building & tree footprints
-
-```
+| Stage | Entry Point | Inputs & Outputs |
+| --- | --- | --- |
+| **1. Morphometry** | `compute_morphometry()` or `compute_vector_morphometry()` | Co-registered rasters (DSM, CDSM, DEM) or 2.5D building/tree footprints + arbitrary `zones` and optional 2D flux-footprint `weights` → `λp`, `λf(θ)`, `aF(z, θ)`, height moments |
+| **2. Roughness** | `compute_roughness()` | Morphometry dataset or dict + solver (`kent`, `kanda`, `macdonald`, `raupach`, `millward_hopkins`) and canopy porosity `P3D` → `z0`, `zd`, drag diagnostics, RSL & spike QA flags |
+| **3. Export** | `.to_netcdf()`, `to_geoparquet()`, `to_suews_dict()` | Aerodynamic results → CF-1.12 NetCDF (`xarray.Dataset`), GeoParquet 1.1.0, or version-agnostic SUEWS/SuPy parameter dict |
 
 ---
 
@@ -67,7 +61,6 @@ pip install --pre "canopyaero[io]"
 
 # 4. Recommended full stack (JIT acceleration + all I/O adapters)
 pip install --pre "canopyaero[all]"
-
 ```
 
 Requires Python 3.11 or newer.
@@ -106,12 +99,11 @@ for season, p3d in [("Leaf-on (summer)", 0.20), ("Leaf-off (winter)", 0.60)]:
         reference_height=40.0,
     )
     print(f"{season:18s} | zd = {aero['zd']:.2f} m | z0 = {aero['z0']:.2f} m")
-
 ```
 
 ### Example B — Full City-Scale Out-of-Core Raster Pipeline
 
-Streams co-registered Above-Sea-Level (`asl`) GeoTIFFs directly from disk in `float32` windows (`< 1 GiB` peak RAM on 10 × 10 km domains), evaluates arbitrary neighborhood polygons, and exports CF-1.12 NetCDF plus a minimal SUEWS/SuPy parameter dictionary:
+Streams co-registered Above-Sea-Level (`asl`) GeoTIFFs directly from disk in `float32` windows (`< 1 GiB` peak RAM on 10 × 10 km domains), evaluates arbitrary neighborhood polygons, and exports CF-1.12 NetCDF plus a minimal SUEWS/SuPy parameter dictionary (requires `canopyaero[io]` or `canopyaero[all]`):
 
 ```python
 import geopandas as gpd
@@ -149,7 +141,6 @@ aero = compute_roughness(
 # Step 3: Export CF-1.12 NetCDF and version-agnostic SUEWS morphometry dict
 aero.to_netcdf("neighborhood_aerodynamics.nc")
 suews_params = to_suews_dict(aero, region=0, azimuth_reduction="mean")
-
 ```
 
 ---
@@ -159,16 +150,16 @@ suews_params = to_suews_dict(aero, region=0, azimuth_reduction="mean")
 Every solver and geometric kernel in `canopyaero` is verified against analytical closed-form solutions and primary peer-reviewed boundary-layer meteorology literature:
 
 * **167 automated tests** executed across Linux, macOS, and Windows CI covering exact 2.5D analytical cuboids and courtyards (`0.00%` error), rotated-grid raster accuracy, vertical profile closure (`∑ aF(z, θ)·Δz = λf(θ)`), 2 × 2 tile-seam invariance (`< 1e-5`), Numba JIT vs. pure-NumPy numerical parity, nodata cliff guards, and metropolitan-scale streaming memory bounds (`< 1 GiB` peak RSS).
-* **23/23 external literature parity checks** verified against primary formulations in Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013), and Kent et al. (2017a, 2017b)—including explicit regression guards against printed sign-drop errata on Kanda's `c0 = -0.17` and `c1 = -0.77`, denominator grouping across Millward-Hopkins's `λp = 0.19` splice, and Guan (2003) vs. Guan (2000) drag-curve behavior.
+* **23/23 external literature parity checks** verified against primary formulations in Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013), and Kent et al. (2017a, 2017b)—including explicit regression guards against printed sign-drop errata on Kanda's `c0 = -0.17` and `c1 = -0.77`, continuous denominator grouping across the Millward-Hopkins (2011) `λp = 0.19` splice, and Guan (2003) vs. Guan (2000) drag-curve behavior.
 
 ---
 
 ## Project Status & Roadmap
 
-`canopyaero` is currently in **public alpha (`v0.5.0a1`)**. The core four-module engine (`io_validate`, `geometry`, `roughness`, `export`) is feature-complete and test-verified; minor API refinements may occur prior to `v1.0.0`.
+`canopyaero` is currently in **public alpha (`v0.5.0a1`)**. The core four-module engine (`io_validate`, `geometry`, `roughness`, `export`) is implemented and test-verified; minor API refinements may occur prior to `v1.0.0`.
 
 * **`v0.5` (Current):** Core raster/vector morphometry, all 5 aerodynamic solvers, porous-vegetation drag coupling, out-of-core streaming, and CF-1.12 / GeoParquet / SUEWS export adapters.
-* **`v0.6`:** Attached-building party-wall sheltering refinements for 2.5D vector footprints and dedicated documentation site with worked tutorials.
+* **`v0.6`:** Attached-building party-wall sheltering refinements for 2.5D vector footprints and a dedicated documentation site with worked tutorials.
 * **`v0.9`:** Five-city open-data sensitivity benchmarks (Helsinki, Berlin, NYC, Zurich, Miami-Dade) and `conda-forge` distribution.
 * **`v1.0`:** API stability freeze and peer-reviewed software release.
 
@@ -194,7 +185,6 @@ If you use `canopyaero` in your research, please cite the software alongside the
   url     = {https://github.com/zunaidFarouque/canopyaero},
   license = {MIT}
 }
-
 ```
 
 ## License
