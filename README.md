@@ -16,10 +16,7 @@
 
 ## Why `canopyaero`?
 
-- **Headless pure-Python (MIT):** Zero QGIS or Qt GUI lock-in; installs cleanly via `pip` and runs deterministically across Linux, macOS, Windows, and headless cloud or HPC environments.
-- **Joint buildings + porous vegetation:** Unifies Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013, with verified primary-literature constants), and Kent et al. (2017a, 2017b) with selectable Guan (2003) and Guan (2000) porous drag curves and 2D-to-3D porosity conversions.
-- **Oblique-angle accuracy:** Pairs exact 0.00%-staircasing 2.5D polygon edge-normal projection with native-grid wide-step bilinear raster ray sweeping—permanently avoiding aliasing-prone and memory-heavy raster image rotation.
-- **City-scale streaming + built-in guardrails:** Out-of-core `float32` tile streaming holds peak memory under 1 GiB on 10 × 10 km, 1 m domains (100M pixels), while enforcing projected-metric CRS checks, ASL/AGL datum guards, explicit building–canopy overlap policies (`λp ≤ 1.0`), Roughness Sublayer flags, and Kanda `Hmax` crane-spike diagnostics.
+Existing urban morphometry tools leave an awkward gap for scripted workflows. UMEP couples its solver to desktop QGIS and GPL-3.0, while `naturf` drops vegetation altogether and caps vertical profiles at 75 m across four cardinal directions. `canopyaero` provides a headless, MIT-licensed pure-Python alternative that handles both buildings and porous trees at city scale (via out-of-core `float32` tile streaming under 1 GiB RAM) and avoids raster rotation, which introduces oblique staircasing and high memory use.
 
 ### Comparison with Existing Tools
 
@@ -69,7 +66,7 @@ Requires Python 3.11 or newer.
 
 ## Quickstart
 
-### Example A — 10-Second Seasonal Roughness Check (Zero External Files)
+### Example A: Minimal example (no external files)
 
 Runs immediately with the minimal core install (`pip install --pre canopyaero`), comparing summer leaf-on (`P3D = 0.20`) versus winter leaf-off (`P3D = 0.60`) aerodynamics using Kent et al. (2017b) on Kanda et al. (2013):
 
@@ -101,7 +98,7 @@ for season, p3d in [("Leaf-on (summer)", 0.20), ("Leaf-off (winter)", 0.60)]:
     print(f"{season:18s} | zd = {aero['zd']:.2f} m | z0 = {aero['z0']:.2f} m")
 ```
 
-### Example B — Full City-Scale Out-of-Core Raster Pipeline
+### Example B: City-scale out-of-core raster pipeline
 
 Streams co-registered Above-Sea-Level (`asl`) GeoTIFFs directly from disk in `float32` windows (`< 1 GiB` peak RAM on 10 × 10 km domains), evaluates arbitrary neighborhood polygons, and exports CF-1.12 NetCDF plus a minimal SUEWS/SuPy parameter dictionary (requires `canopyaero[io]` or `canopyaero[all]`):
 
@@ -113,17 +110,17 @@ from canopyaero.export import to_suews_dict
 
 zones = gpd.read_file("neighborhoods_utm.gpkg")
 
-# Step 1: Out-of-core directional morphometry (36 azimuths × 5 m vertical bins)
+# Step 1: Out-of-core directional morphometry (36 azimuths x 5 m vertical bins)
 morpho = compute_morphometry(
     dsm="city_dsm_asl.tif",
     cdsm="city_cdsm_asl.tif",
     dem="city_dem_asl.tif",
     zones=zones,
-    height_mode="asl",                      # Enforces DEM subtraction; guards datum mismatches
-    overlap_policy="building_precedence",   # Preserves overhanging canopy while guaranteeing λp ≤ 1.0
-    raster_method="ray_bilinear",           # Native-grid wide-step bilinear ray sweeping
+    height_mode="asl",                      # subtract DEM for ASL inputs
+    overlap_policy="building_precedence",   # preserve canopy while keeping λp <= 1.0
+    raster_method="ray_bilinear",           # bilinear ray sweep on native grid
     min_element_height=2.0,
-    hmax_clip_quantile=0.995,               # Suppresses crane/LiDAR outliers; logs spike_inflation_pct
+    hmax_clip_quantile=0.995,               # clip sparse rooftop/crane spikes
     azimuth_count=36,
     z_bins=np.arange(0.0, 105.0, 5.0),
 )
@@ -147,16 +144,21 @@ suews_params = to_suews_dict(aero, region=0, azimuth_reduction="mean")
 
 ## Scientific Validation
 
-Every solver and geometric kernel in `canopyaero` is verified against analytical closed-form solutions and primary peer-reviewed boundary-layer meteorology literature:
+Unit and integration tests cover analytical geometries, tile-seam invariance, Numba/NumPy parity, and streaming memory bounds ([`tests/`](https://github.com/zunaidFarouque/canopyaero/tree/main/tests)). External validation against published Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013), and Kent et al. (2017a, 2017b) benchmarks lives in [`benchmarks_external/validate_against_literature.py`](https://github.com/zunaidFarouque/canopyaero/blob/main/benchmarks_external/validate_against_literature.py) (including regression guards for printed sign-drop errata on Kanda's `c0 = -0.17` and `c1 = -0.77`, denominator grouping across the Millward-Hopkins `λp = 0.19` splice, and Guan 2003 vs. Guan 2000 drag-curve behavior).
 
-* **167 automated tests** executed across Linux, macOS, and Windows CI covering exact 2.5D analytical cuboids and courtyards (`0.00%` error), rotated-grid raster accuracy, vertical profile closure (`∑ aF(z, θ)·Δz = λf(θ)`), 2 × 2 tile-seam invariance (`< 1e-5`), Numba JIT vs. pure-NumPy numerical parity, nodata cliff guards, and metropolitan-scale streaming memory bounds (`< 1 GiB` peak RSS).
-* **23/23 external literature parity checks** verified against primary formulations in Macdonald et al. (1998), Raupach (1994), Millward-Hopkins et al. (2011), Kanda et al. (2013), and Kent et al. (2017a, 2017b)—including explicit regression guards against printed sign-drop errata on Kanda's `c0 = -0.17` and `c1 = -0.77`, continuous denominator grouping across the Millward-Hopkins (2011) `λp = 0.19` splice, and Guan (2003) vs. Guan (2000) drag-curve behavior.
+---
+
+## Scope & Current Limitations
+
+- **Millward-Hopkins (2011) sheltering:** Uses the closed-form bulk unsheltered frontal area approximation rather than 3D building-by-building sheltering integrals.
+- **Attached row-house polygons:** Raw attached footprints (such as undissolved OSM building polygons) currently project shared interior walls individually. Party-wall sheltering is planned for `v0.6`.
+- **Out-of-scope preprocessing:** Raw LiDAR `.las`/`.laz` gridding and full SUEWS YAML generation are intentionally out of scope (see [`docs/SCOPE.md`](https://github.com/zunaidFarouque/canopyaero/blob/main/docs/SCOPE.md)).
 
 ---
 
 ## Project Status & Roadmap
 
-`canopyaero` is currently in **public alpha (`v0.5.0a1`)**. The core four-module engine (`io_validate`, `geometry`, `roughness`, `export`) is implemented and test-verified; minor API refinements may occur prior to `v1.0.0`.
+`canopyaero` is currently in **public alpha (`v0.5.0a1`)**. The core four-module engine (`io_validate`, `geometry`, `roughness`, `export`) is implemented and test-verified. Minor API refinements may occur prior to `v1.0.0`.
 
 * **`v0.5` (Current):** Core raster/vector morphometry, all 5 aerodynamic solvers, porous-vegetation drag coupling, out-of-core streaming, and CF-1.12 / GeoParquet / SUEWS export adapters.
 * **`v0.6`:** Attached-building party-wall sheltering refinements for 2.5D vector footprints and a dedicated documentation site with worked tutorials.
